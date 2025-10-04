@@ -1,0 +1,152 @@
+import React, { useState, useEffect } from 'react';
+import { PaystackButton } from 'react-paystack';
+
+// Sample products for demo
+const SAMPLE_PRODUCTS = [
+  { id: 'p1', title: 'Slim Phone Case', price: 2500, image: 'https://placehold.co/400x400?text=Case' },
+  { id: 'p2', title: 'Fast Charging Cable', price: 1800, image: 'https://placehold.co/400x400?text=Cable' },
+  { id: 'p3', title: 'Wireless Earbuds', price: 8500, image: 'https://placehold.co/400x400?text=Earbuds' },
+  { id: 'p4', title: 'Power Bank 10,000mAh', price: 6200, image: 'https://placehold.co/400x400?text=Powerbank' },
+];
+
+export default function EcommerceStore() {
+  const [products] = useState(SAMPLE_PRODUCTS);
+  const [cart, setCart] = useState(() => {
+    try {
+      const raw = localStorage.getItem('cart_v1');
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  });
+  const [showCart, setShowCart] = useState(false);
+
+  useEffect(() => {
+    try { localStorage.setItem('cart_v1', JSON.stringify(cart)); } catch (e){}
+  }, [cart]);
+
+  const addToCart = (productId, qty = 1) => {
+    setCart(prev => {
+      const next = { ...prev };
+      next[productId] = (next[productId] || 0) + qty;
+      return next;
+    });
+  };
+
+  const setQty = (productId, qty) => {
+    setCart(prev => {
+      const next = { ...prev };
+      if (qty <= 0) delete next[productId];
+      else next[productId] = qty;
+      return next;
+    });
+  };
+
+  const clearCart = () => setCart({});
+
+  const cartItems = Object.keys(cart).map(id => {
+    const prod = products.find(p => p.id === id);
+    return { ...prod, qty: cart[id] };
+  }).filter(Boolean);
+
+  const subtotal = cartItems.reduce((s, it) => s + it.price * it.qty, 0);
+
+  // Paystack integration
+  const publicKey = "pk_test_xxxxxxxxxxxxxxxxxxxxx"; // replace with your Paystack public key
+  const email = "customer@email.com"; // replace with dynamic customer email input if needed
+  const name = "Customer Name"; // replace with dynamic customer name input if needed
+
+  const componentProps = {
+    email,
+    amount: subtotal * 100, // Paystack expects kobo
+    metadata: { name, phone: "08123456789" },
+    publicKey,
+    text: "Checkout with Paystack",
+    onSuccess: () => alert("Thanks for your order! Payment successful ✅"),
+    onClose: () => alert("Transaction was not completed ❌"),
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-white to-gray-50 p-6">
+      <header className="max-w-6xl mx-auto flex items-center justify-between py-6">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">Lagos Gear — Starter Store</h1>
+          <p className="text-sm text-gray-600">Handy phone accessories. Fast flips. Local vibes.</p>
+        </div>
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => setShowCart(s => !s)}
+            className="relative inline-flex items-center gap-2 px-4 py-2 rounded-2xl shadow-sm border"
+          >
+            Cart
+            <span className="ml-2 inline-flex items-center justify-center h-6 w-6 rounded-full bg-gray-200 text-sm">
+              {cartItems.reduce((c, it) => c + it.qty, 0)}
+            </span>
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
+        <section className="md:col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            {products.map(p => (
+              <article key={p.id} className="bg-white p-4 rounded-2xl shadow-md">
+                <img src={p.image} alt={p.title} className="w-full h-48 object-cover rounded-md mb-3" />
+                <h3 className="font-semibold text-lg">{p.title}</h3>
+                <p className="text-gray-600">₦{p.price.toLocaleString()}</p>
+                <div className="mt-3 flex items-center gap-3">
+                  <button onClick={() => addToCart(p.id)} className="px-3 py-2 rounded-xl border">Add</button>
+                  <button onClick={() => addToCart(p.id, 5)} className="px-3 py-2 rounded-xl border text-sm">+5</button>
+                  <button onClick={() => addToCart(p.id, 10)} className="px-3 py-2 rounded-xl border text-sm">+10</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <aside className="bg-white p-4 rounded-2xl shadow-md">
+          <h2 className="font-bold">Quick Sell Tips</h2>
+          <ul className="list-disc ml-5 text-sm text-gray-600 mt-2">
+            <li>Buy in bulk — negotiate in Computer Village or Alaba.</li>
+            <li>Use WhatsApp + Instagram for fast sales.</li>
+            <li>Offer local delivery and a small warranty.</li>
+          </ul>
+
+          <div className="mt-6">
+            <h3 className="font-semibold">Cart Summary</h3>
+            {cartItems.length === 0 ? (
+              <p className="text-sm text-gray-500">Cart is empty</p>
+            ) : (
+              <div className="space-y-3 mt-3">
+                {cartItems.map(it => (
+                  <div key={it.id} className="flex items-center justify-between">
+                    <div>
+                      <div className="font-medium">{it.title}</div>
+                      <div className="text-sm text-gray-500">₦{it.price.toLocaleString()} × {it.qty}</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => setQty(it.id, it.qty - 1)} className="px-2 py-1 border rounded">-</button>
+                      <div className="w-8 text-center">{it.qty}</div>
+                      <button onClick={() => setQty(it.id, it.qty + 1)} className="px-2 py-1 border rounded">+</button>
+                    </div>
+                  </div>
+                ))}
+
+                <div className="pt-3 border-t">
+                  <div className="flex items-center justify-between">
+                    <div className="font-semibold">Subtotal</div>
+                    <div className="font-semibold">₦{subtotal.toLocaleString()}</div>
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <PaystackButton {...componentProps} className="flex-1 px-4 py-2 rounded-2xl shadow-sm border bg-green-500 text-white" />
+                    <button onClick={clearCart} className="px-4 py-2 rounded-2xl border">Clear</button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+      </main>
+
+      <footer className="max-w-6xl mx-auto mt-12 text-center text-sm text-gray-500">Built for Lagos hustlers — customize product list and integrate payments to go live.</footer>
+    </div>
+  );
+}
